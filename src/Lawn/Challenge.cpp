@@ -19,6 +19,7 @@
  * along with PvZ-Portable. If not, see <https://www.gnu.org/licenses/>.
  */
 
+#include "EMMode.h"
 #include "Coin.h"
 #include "Board.h"
 #include "Plant.h"
@@ -1642,6 +1643,17 @@ void Challenge::UpdateConveyorBelt()
 		return;
 
 	mBoard->mSeedBank->UpdateConveyorBelt();
+    if (mApp->IsAdventureMode()) {
+        if (--mConveyorBeltCounter <= 0) {
+            if(mBoard->mSeedBank->GetNumSeedsOnConveyorBelt()>=mBoard->mSeedBank->mNumPackets){
+                mConveyorBeltCounter=1;
+                return;
+            }
+            mBoard->mSeedBank->AddSeed(em::drawCard(),false);
+            mConveyorBeltCounter=em::currentCardPeriod();
+        }
+        return;
+    }
 	mConveyorBeltCounter--;
 	if (mConveyorBeltCounter > 0)
 		return;

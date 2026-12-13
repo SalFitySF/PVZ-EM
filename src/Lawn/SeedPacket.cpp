@@ -19,6 +19,7 @@
  * along with PvZ-Portable. If not, see <https://www.gnu.org/licenses/>.
  */
 
+#include "EMMode.h"
 #include "Board.h"
 #include "Cutscene.h"
 #include "Challenge.h"
@@ -206,6 +207,10 @@ void SeedPacket::Update()
 
 void SeedPacketDrawSeed(Graphics* g, float x, float y, SeedType theSeedType, SeedType theImitaterType, float theOffsetX, float theOffsetY, float theScale)
 {
+    if(em::isFish(theSeedType)){
+        em::fishSprite(g,x+25*g->mScaleX,y+32*g->mScaleY,40*g->mScaleX);
+        return;
+    }
 	Image* aImage = IMAGE_PACKET_PLANTS;
 	SeedType aSeedType = theSeedType;
 	if (theSeedType == SeedType::SEED_IMITATER && theImitaterType != SeedType::SEED_NONE)
@@ -312,13 +317,18 @@ void DrawSeedPacket(Graphics* g, float x, float y, SeedType theSeedType, SeedTyp
 		theSeedType == SeedType::SEED_ZOMBIQUARIUM_SNORKLE ? 7 :
 		theSeedType == SeedType::SEED_ZOMBIQUARIUM_TROPHY ? 8 : 2;
 
+	// Tint only the packet. The pixel fish is drawn independently on top.
+	const bool goldPacket = em::isFish(theSeedType);
+	auto packetArt = [goldPacket](Image* image) {
+		return goldPacket ? FilterEffectGetImage(image, FILTER_EFFECT_GOLD_PACKET) : image;
+	};
 	if (g->mScaleX > 1)
 	{
-		TodDrawImageCelScaledF(g, Sexy::IMAGE_SEEDPACKET_LARGER, x, y, 0, 0, g->mScaleX * 0.5f, g->mScaleY * 0.5f);
+		TodDrawImageCelScaledF(g, packetArt(Sexy::IMAGE_SEEDPACKET_LARGER), x, y, 0, 0, g->mScaleX * 0.5f, g->mScaleY * 0.5f);
 	}
 	else
 	{
-		TodDrawImageCelScaledF(g, Sexy::IMAGE_SEEDS, x, y, aPacketBackground, 0, g->mScaleX, g->mScaleY);
+		TodDrawImageCelScaledF(g, packetArt(Sexy::IMAGE_SEEDS), x, y, aPacketBackground, 0, g->mScaleX, g->mScaleY);
 	}
 
 	float aScale = 0.5f;
@@ -562,7 +572,7 @@ void DrawSeedPacket(Graphics* g, float x, float y, SeedType theSeedType, SeedTyp
 		aPlantG.SetColor(Color(64, 64, 64, 255));
 		aPlantG.SetColorizeImages(true);
 		aPlantG.ClipRect(x, y, SEED_PACKET_WIDTH, aDarknessHeight);
-		TodDrawImageCelScaledF(&aPlantG, Sexy::IMAGE_SEEDS, x, y, aPacketBackground, 0, aPlantG.mScaleX, aPlantG.mScaleY);
+		TodDrawImageCelScaledF(&aPlantG, packetArt(Sexy::IMAGE_SEEDS), x, y, aPacketBackground, 0, aPlantG.mScaleX, aPlantG.mScaleY);
 		if (aDrawSeedInMiddle)
 		{
 			SeedPacketDrawSeed(&aPlantG, x, y, theSeedType, theImitaterType, aOffsetX, aOffsetY, aScale);
@@ -589,6 +599,7 @@ void DrawSeedPacket(Graphics* g, float x, float y, SeedType theSeedType, SeedTyp
 		}
 
 		_Font* aTextFont = Sexy::FONT_PICO129;
+		if (em::editing) aCostStr="0";
 		int aTextOffsetX = 32 - aTextFont->StringWidth(aCostStr);
 		int aTextOffsetY = aTextFont->GetAscent() + 54;
 		if (g->mScaleX == 1.0f && g->mScaleY == 1.0f)
@@ -885,6 +896,7 @@ void SeedPacket::MouseDown(int x, int y, int theClickCount)
 
 void SeedPacket::WasPlanted()
 {
+    if (em::editing) { mActive=true; mRefreshing=false; mRefreshTime=0; return; }
 	TOD_ASSERT(mPacketType != SeedType::SEED_NONE);
 
 	if (mBoard->HasConveyorBeltSeedBank())
@@ -960,7 +972,7 @@ void SeedBank::Draw(Graphics* g)
 	else if (mBoard->HasConveyorBeltSeedBank())
 	{
 		g->DrawImage(IMAGE_CONVEYORBELT_BACKDROP, 83, 0);
-		g->DrawImageCel(IMAGE_CONVEYORBELT, 90, 63, mConveyorBeltCounter / 4 % 6);
+		g->DrawImageCel(IMAGE_CONVEYORBELT, 90, 63, (mApp->IsAdventureMode()?em::beltTick():mConveyorBeltCounter) / 4 % 6);
 		g->SetClipRect(90, 0, 501, BOARD_HEIGHT);
 	}
 	else
@@ -1161,7 +1173,11 @@ void SeedPacket::SetPacketType(SeedType theSeedType, SeedType theImitaterType)
 void SeedBank::UpdateConveyorBelt()
 {
 	mConveyorBeltCounter++;
-	if (mConveyorBeltCounter % CONVEYOR_SPEED == 0)
+	const int now = mConveyorBeltCounter;
+    const bool move = mApp->IsAdventureMode()
+        ? em::advanceBeltTick()
+        : now % CONVEYOR_SPEED == 0;
+    if (move)
 	{
 		for (int i = 0; i < mNumPackets; i++)
 		{

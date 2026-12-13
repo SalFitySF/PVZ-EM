@@ -3354,7 +3354,7 @@ void SexyAppBase::Init()
 	}
 #elif !defined(__SWITCH__) && !defined(__3DS__)
 	{
-		char* aPrefPath = SDL_GetPrefPath("allen98637", "PvZMod"); // Avoid conflict with official Plants vs. Zombies
+		char* aPrefPath = SDL_GetPrefPath("allen98637", "PvZ-EM"); // Avoid conflict with official Plants vs. Zombies
 		if (aPrefPath)
 		{
 			SetAppDataFolder(aPrefPath);

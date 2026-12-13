@@ -59,6 +59,7 @@
 //#include "../SexyAppFramework/memmgr.h"
 
 bool gShownMoreSunTutorial = false;
+#include "EMBoard.inc"
 
 // GOTY @Patoke: 0x40A3C0
 Board::Board(LawnApp* theApp)
@@ -239,6 +240,8 @@ Board::Board(LawnApp* theApp)
 
 Board::~Board()
 {
+    em::state.art=em::FieldArt{};
+    em::state.fishImage.reset();
 	delete mAdvice;
 	delete mCursorObject;
 	delete mCursorPreview;
@@ -352,6 +355,7 @@ int Board::CountUntriggerLawnMowers()
 
 void Board::TryToSaveGame()
 {
+    if (mApp->IsAdventureMode()) return;
 	std::string aFileName = GetSavedGameName(mApp->mGameMode, mApp->mPlayerInfo->mId);
 
 	if (NeedSaveGame())
@@ -372,6 +376,7 @@ void Board::TryToSaveGame()
 
 bool Board::NeedSaveGame()
 {
+    if (mApp->IsAdventureMode()) return false;
 	return 
 		mApp->mGameMode != GameMode::GAMEMODE_CHALLENGE_ICE && 
 		mApp->mGameMode != GameMode::GAMEMODE_UPSELL && 
@@ -1446,7 +1451,8 @@ void Board::InitLevel()
 		mApp->mMusic->StopAllMusic();
 	}
 	// 赋值当前关卡
-	mLevel = mApp->IsAdventureMode() ? mApp->mPlayerInfo->mLevel : 0;
+	em::editing=false;
+	mLevel = mApp->IsAdventureMode() ? 8 : 0;
 	// 设定关卡背景
 	PickBackground();
 	// 设定关卡出怪
@@ -1751,6 +1757,7 @@ bool Board::ChooseSeedsOnCurrentLevel()
 // GOTY @Patoke: 0x40E6A0
 void Board::StartLevel()
 {
+	if (mApp->IsAdventureMode()) em::begin(*this);
 	mCoinBankFadeCount = 0;
 	mApp->mLastLevelStats->Reset();
 	mChallenge->StartLevel();
@@ -2190,7 +2197,7 @@ void Board::DoPlantingEffects(int theGridX, int theGridY, Plant* thePlant)
 	}
 	else
 	{
-		mApp->PlayFoley(FoleyType::FOLEY_PLANT);
+		if(!em::opening) mApp->PlayFoley(FoleyType::FOLEY_PLANT);
 		mApp->AddTodParticle(aXPos, aYPos, RenderLayer::RENDER_LAYER_TOP, ParticleEffect::PARTICLE_PLANTING);
 	}
 }
@@ -2198,6 +2205,15 @@ void Board::DoPlantingEffects(int theGridX, int theGridY, Plant* thePlant)
 // GOTY @Patoke: 0x40FA10
 Plant* Board::AddPlant(int theGridX, int theGridY, SeedType theSeedType, SeedType theImitaterType)
 {
+	if(mApp->IsAdventureMode() && theGridX>=0 && theGridX<9 && theGridY>=0 && theGridY<5)
+	{
+		em::resetCell(theGridX+9*theGridY);
+		// A replacement should never be drawn over a flattened predecessor.
+		Plant* old = nullptr;
+		while (IteratePlants(old))
+			if (old->mSquished && old->mPlantCol == theGridX && old->mRow == theGridY)
+				old->Die();
+	}
 	Plant* aPlant = NewPlant(theGridX, theGridY, theSeedType, theImitaterType);
 	DoPlantingEffects(theGridX, theGridY, aPlant);
 	mChallenge->PlantAdded(aPlant);
@@ -2888,6 +2904,13 @@ bool Board::IsIceAt(int theGridX, int theGridY)
 
 PlantingReason Board::CanPlantAt(int theGridX, int theGridY, SeedType theSeedType)
 {
+    if(mApp->IsAdventureMode()){
+        if(em::isFish(theSeedType) && (theGridX<0||theGridX>=9||theGridY<0||theGridY>=5))
+            return PlantingReason::PLANTING_NOT_HERE;
+        for(const auto& fish:em::state.fish)
+            if(fish.col==theGridX && fish.row==theGridY)return PlantingReason::PLANTING_NOT_HERE;
+    }
+    if (mApp->IsAdventureMode() && theSeedType == SEED_GOLD_MAGNET) theSeedType=SEED_TORCHWOOD;
 	// 目标位置不在场地内，则返回“不能种在那里”
 	if (theGridX < 0 || theGridX >= MAX_GRID_SIZE_X || theGridY < 0 || theGridY >= MAX_GRID_SIZE_Y)
 	{
@@ -3719,7 +3742,7 @@ void Board::UpdateToolTip()
 	}
 	else
 	{
-		mToolTip->SetLabel(Plant::GetNameString(aSeedPacket->mPacketType, aSeedPacket->mImitaterType));
+		mToolTip->SetLabel(em::isFish(aUseSeedType) ? "咸鱼" : Plant::GetNameString(aSeedPacket->mPacketType, aSeedPacket->mImitaterType));
 	}
 
 	int aPlantCost = GetCurrentPlantCost(aSeedPacket->mPacketType, aSeedPacket->mImitaterType);
@@ -4112,6 +4135,12 @@ void Board::MouseDownWithPlant(int x, int y, int theClickCount)
 	}
 	else if (mCursorObject->mCursorType == CursorType::CURSOR_TYPE_PLANT_FROM_BANK)
 	{
+        if(em::isFish(aPlantingSeedType)){
+            em::placeFish(*this,aGridX,aGridY);
+            mSeedBank->mSeedPackets[mCursorObject->mSeedBankIndex].WasPlanted();
+            ClearCursor();
+            return;
+        }
 		Plant* aPlant = AddPlant(aGridX, aGridY, mCursorObject->mType, mCursorObject->mImitaterType);
 		if (aIsAwake)
 		{
@@ -4635,6 +4664,7 @@ void Board::PickUpTool(GameObjectType theObjectType)
 
 void Board::MouseDown(int x, int y, int theClickCount)
 {
+    if (mApp->IsAdventureMode() && mMainCounter<em::plantAt) return;
 	UpdateMousePosition();
 	Widget::MouseDown(x, y, theClickCount);
 	mIgnoreMouseUp = !CanInteractWithBoardButtons();
@@ -4763,7 +4793,8 @@ void Board::MouseDown(int x, int y, int theClickCount)
 			PickUpTool(aHitResult.mObjectType);
 			break;
 		case GameObjectType::OBJECT_TYPE_PLANT:
-			((Plant*)aHitResult.mObject)->MouseDown(x, y, theClickCount);
+			if (!em::toggleElectric(*this,(Plant*)aHitResult.mObject))
+				((Plant*)aHitResult.mObject)->MouseDown(x, y, theClickCount);
 			break;
 		default:
 			break;
@@ -5971,6 +6002,7 @@ void Board::UpdateGame()
 		return;
 
 	mMainCounter++;
+    if(mApp->IsAdventureMode()){ em::update(*this); return; }
 	UpdateSunSpawning();
 	UpdateZombieSpawning();
 	UpdateIce();
@@ -6792,6 +6824,7 @@ void Board::DrawGameObjects(Graphics* g)
 			break;
 		
 		case RenderObjectType::RENDER_ITEM_TOP_UI:
+			if(mApp->IsAdventureMode() && mApp->mGameScene==SCENE_PLAYING) em::draw(*this,g);
 			DrawUITop(g);
 			break;
 			
@@ -6986,7 +7019,7 @@ void Board::DrawLevel(Graphics* g)
 	std::string aLevelStr;
 	if (mApp->IsAdventureMode())
 	{
-		aLevelStr = TodStringTranslate("[LEVEL]") + " " + mApp->GetStageString(mLevel);
+		aLevelStr = "Q / T";
 	}
 	else
 	{
@@ -8026,6 +8059,11 @@ void Board::DoTypingCheck(KeyCode theKey)
 
 void Board::KeyDown(KeyCode theKey)
 {
+    if(mApp->IsAdventureMode() && mApp->mGameScene==SCENE_PLAYING && !mPaused){
+        if(int(theKey)=='Q'){em::state.show=!em::state.show;return;}
+        if(int(theKey)=='T'){em::toggle(*this);return;}
+        if(int(theKey)=='V' && em::state.survival.rest && !em::state.won){em::state.won=1;return;}
+    }
 	DoTypingCheck(theKey);
 
 	if (mApp->mGameScene == GameScenes::SCENE_LEVEL_INTRO && 
@@ -8954,6 +8992,7 @@ void Board::ProcessDeleteQueue()
 // GOTY @Patoke: 0x41EC10
 bool Board::HasConveyorBeltSeedBank()
 {
+    if (mApp->IsAdventureMode()) return !em::editing;
 	if(mApp->OverrideConveyor()) return false;
 
 	return
@@ -8971,6 +9010,7 @@ bool Board::HasConveyorBeltSeedBank()
 
 int Board::GetNumSeedsInBank()
 {
+    if (em::editing) return 7;
 	if (mApp->IsScaryPotterLevel())
 	{
 		return 1;
@@ -9882,6 +9922,7 @@ void Board::UpdateGridItems()
 
 bool Board::PlantingRequirementsMet(SeedType theSeedType)
 {
+    if (mApp->IsAdventureMode()) return true;
 	switch (theSeedType)
 	{
 	case SeedType::SEED_GATLINGPEA:			return CountPlantByType(SeedType::SEED_REPEATER);
@@ -10006,6 +10047,7 @@ bool Board::PlantUsesAcceleratedPricing(SeedType theSeedType)
 
 int Board::GetCurrentPlantCost(SeedType theSeedType, SeedType theImitaterType)
 {
+    if (em::editing) return 0;
 	int aCost = Plant::GetCost(theSeedType, theImitaterType);
 	if (PlantUsesAcceleratedPricing(theSeedType))
 	{

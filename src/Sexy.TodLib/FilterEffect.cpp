@@ -169,7 +169,28 @@ MemoryImage* FilterEffectCreateImage(Image* theImage, FilterEffect theFilterEffe
 	case FilterEffect::FILTER_EFFECT_WASHED_OUT:		FilterEffectDoWashedOut(aImage);		break;
 	case FilterEffect::FILTER_EFFECT_LESS_WASHED_OUT:	FilterEffectDoLessWashedOut(aImage);	break;
 	case FilterEffect::FILTER_EFFECT_WHITE:				FilterEffectDoWhite(aImage);			break;
-	case FilterEffect::NUM_FILTER_EFFECTS:
+	case FilterEffect::FILTER_EFFECT_BLUE_FIRE:
+        // Swap the warm and cool channels without whitening the dark centre.
+        for(int i=0;i<aNumBits;++i){
+            auto c=aImage->mBits[i];
+            aImage->mBits[i]=(c&0xff00ff00u)|((c&255u)<<16)|((c>>16)&255u);
+        }
+        break;
+    case FilterEffect::FILTER_EFFECT_GOLD_PACKET:
+        // Map the native packet's paper, ink and bevel to a shared gold palette.
+        // Keep the alpha mask and the high-contrast sun emblem at the bottom.
+        for(int i=0;i<aNumBits;++i){
+            const uint32_t c=aImage->mBits[i];
+            const int r=(c>>16)&255,g=(c>>8)&255,b=c&255;
+            if(r>210 && g>185 && b<130)continue;
+            const int light=(54*r+183*g+19*b)>>8;
+            const int red=ClampInt((light*5)/4,0,255);
+            const int green=ClampInt(light*11/10-23,0,255);
+            const int blue=ClampInt(light/5+std::max(0,light-201)*3,0,255);
+            aImage->mBits[i]=(c&0xff000000u)|(red<<16)|(green<<8)|blue;
+        }
+        break;
+    case FilterEffect::NUM_FILTER_EFFECTS:
 	case FilterEffect::FILTER_EFFECT_NONE:
 		break;
 	}

@@ -1501,6 +1501,32 @@ void Zombie::PickBungeeZombieTarget(int theColumn)
     {
         aAllowSunFlowerTarget = false;
     }
+    // In EM Garden (Adventure mode), protect the last surviving Scaredy-shroom
+    // so a Bungee Zombie can never leave the player with zero active shooters.
+    bool aAllowScaredyTarget = true;
+    if (mApp->IsAdventureMode())
+    {
+        int aScaredyTotal = 0;
+        Plant* aScanPlant = nullptr;
+        while (mBoard->IteratePlants(aScanPlant))
+        {
+            if (aScanPlant->mSeedType == SeedType::SEED_SCAREDYSHROOM && aScanPlant->IsOnBoard() && !aScanPlant->NotOnGround())
+                aScaredyTotal++;
+        }
+        int aScaredyTargeted = 0;
+        Zombie* aScanZombie = nullptr;
+        while (mBoard->IterateZombies(aScanZombie))
+        {
+            if (!aScanZombie->IsDeadOrDying() && aScanZombie->mZombieType == ZombieType::ZOMBIE_BUNGEE && aScanZombie->mTargetCol != -1)
+            {
+                Plant* aTarget = mBoard->GetTopPlantAt(aScanZombie->mTargetCol, aScanZombie->mRow, PlantPriority::TOPPLANT_BUNGEE_ORDER);
+                if (aTarget && aTarget->mSeedType == SeedType::SEED_SCAREDYSHROOM)
+                    aScaredyTargeted++;
+            }
+        }
+        if (aScaredyTotal - aScaredyTargeted <= 1)
+            aAllowScaredyTarget = false;
+    }
 
     TodWeightedGridArray aPicks[MAX_GRID_SIZE_X * MAX_GRID_SIZE_Y];
     int aPickCount = 0;
@@ -1521,6 +1547,10 @@ void Zombie::PickBungeeZombieTarget(int theColumn)
                 if (aPlant)
                 {
                     if (!aAllowSunFlowerTarget && aPlant->MakesSun())
+                    {
+                        continue;
+                    }
+                    if (!aAllowScaredyTarget && aPlant->mSeedType == SeedType::SEED_SCAREDYSHROOM)
                     {
                         continue;
                     }
@@ -6392,6 +6422,12 @@ void Zombie::DrawReanim(Graphics* g, const ZombieDrawPosition& theDrawPos, int t
         aExtraAdditiveColor = ColorAdd(aHighlightColor, aExtraAdditiveColor);
         aEnableExtraAdditiveDraw = true;
     }
+    if (mZombieType == ZombieType::ZOMBIE_GIGA_FOOTBALL)
+    {
+        aColorOverride.mRed   = aColorOverride.mRed   * 72 / 255;
+        aColorOverride.mGreen = aColorOverride.mGreen * 72 / 255;
+        aColorOverride.mBlue  = aColorOverride.mBlue  * 82 / 255;
+    }
     aBodyReanim->mColorOverride = aColorOverride;
     aBodyReanim->mExtraAdditiveColor = aExtraAdditiveColor;
     aBodyReanim->mEnableExtraAdditiveDraw = aEnableExtraAdditiveDraw;
@@ -7930,6 +7966,8 @@ int Zombie::DamagePerEat(){
 
 bool Zombie::TrySpawnLevelAward()
 {
+    // EM survival settles between flags. A normal adventure reward would stop the conveyor.
+    if(mApp->IsAdventureMode())return false;
     if (!IsOnBoard() || mBoard->HasLevelAwardDropped() || mBoard->mLevelComplete || mDroppedLoot)
     {
         return false;

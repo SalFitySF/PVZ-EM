@@ -174,7 +174,8 @@ GameSelector::GameSelector(LawnApp* theApp)
 	);
 	mAchievementsButton->Resize(20, mApp->mHeight - Sexy::IMAGE_SELECTORSCREEN_ACHIEVEMENTS_PEDESTAL->mHeight - 35, Sexy::IMAGE_SELECTORSCREEN_ACHIEVEMENTS_PEDESTAL->mWidth, Sexy::IMAGE_SELECTORSCREEN_ACHIEVEMENTS_PEDESTAL->mHeight);
 	mAchievementsButton->mClip = false;
-	mAchievementsButton->mBtnNoDraw = mHasTrophy;
+	mAchievementsButton->mBtnNoDraw = true;
+	mAchievementsButton->mVisible = false;
 	mAchievementsButton->mMouseVisible = false;
 
 	mQuickPlayButton = MakeNewButton(
@@ -274,6 +275,8 @@ GameSelector::GameSelector(LawnApp* theApp)
 	);
 	mStoreButton->Resize(405, 484, Sexy::IMAGE_SELECTORSCREEN_STORE->mWidth, Sexy::IMAGE_SELECTORSCREEN_STORE->mHeight);
 	mStoreButton->mClip = false; // @Patoke: not in original but fixes stuff
+	mStoreButton->mBtnNoDraw = true;
+	mStoreButton->mVisible = false;
 	mStoreButton->mMouseVisible = false;
 	
 	mAlmanacButton = MakeNewButton(
@@ -287,6 +290,8 @@ GameSelector::GameSelector(LawnApp* theApp)
 	);
 	mAlmanacButton->Resize(327, 428, Sexy::IMAGE_SELECTORSCREEN_ALMANAC->mWidth, Sexy::IMAGE_SELECTORSCREEN_ALMANAC->mHeight);
 	mAlmanacButton->mClip = false; // @Patoke: not in original but fixes stuff
+	mAlmanacButton->mBtnNoDraw = true;
+	mAlmanacButton->mVisible = false;
 	mAlmanacButton->mMouseVisible = false;
 
 	mApp->mMusic->MakeSureMusicIsPlaying(MusicTune::MUSIC_TUNE_TITLE_CRAZY_DAVE_MAIN_THEME);
@@ -303,6 +308,8 @@ GameSelector::GameSelector(LawnApp* theApp)
 	Reanimation* aSelectorReanim = mApp->AddReanimation(0.5f, 0.5f, 0, ReanimationType::REANIM_SELECTOR_SCREEN);
 	aSelectorReanim->PlayReanim("anim_open", ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD, 0, 30.0f);
 	aSelectorReanim->AssignRenderGroupToPrefix("flower", RENDER_GROUP_HIDDEN);
+    for (auto track : {"woodsign2","woodsign3","SelectorScreen_Survival_button","SelectorScreen_Challenges_button","SelectorScreen_ZenGarden_button"})
+        aSelectorReanim->AssignRenderGroupToTrack(track, RENDER_GROUP_HIDDEN);
 	aSelectorReanim->AssignRenderGroupToPrefix("leaf", RENDER_GROUP_HIDDEN);
 	aSelectorReanim->AssignRenderGroupToTrack("SelectorScreen_BG", 1);
 	mSelectorReanimID = mApp->ReanimationGetID(aSelectorReanim);
@@ -606,11 +613,6 @@ void GameSelector::Draw(Graphics* g)
 			mQuitButton->mX + mQuitButton->mButtonOffsetX + aFractionalOffsetX,
 			mQuitButton->mY + mQuitButton->mButtonOffsetY + aFractionalOffsetY
 		);
-		g->DrawImageF(
-			mHelpButton->mButtonImage, 
-			mHelpButton->mX + mHelpButton->mButtonOffsetX + aFractionalOffsetX, 
-			mHelpButton->mY + mHelpButton->mButtonOffsetY + aFractionalOffsetY
-		);
 	}
 
 	if (mApp->mPlayerInfo && mApp->mPlayerInfo->mName.size() &&
@@ -875,28 +877,21 @@ void GameSelector::Update()
 			aSelectorReanim->AssignRenderGroupToTrack("SelectorScreen_Challenges_button", RENDER_GROUP_HIDDEN);
 			aSelectorReanim->AssignRenderGroupToTrack("SelectorScreen_ZenGarden_button", RENDER_GROUP_HIDDEN);
 			mAdventureButton->mBtnNoDraw = false;
-			mMinigameButton->mBtnNoDraw = false;
-			mPuzzleButton->mBtnNoDraw = false;
-			mSurvivalButton->mBtnNoDraw = false;
-			mZenGardenButton->mBtnNoDraw = false;
-			mHelpButton->mBtnNoDraw = false;
-			mOptionsButton->mBtnNoDraw = false;
-			mQuitButton->mBtnNoDraw = false;
-			mZombatarButton->mBtnNoDraw = false; // @Patoke: new widgets
-			mAchievementsButton->mBtnNoDraw = false;
 			mAdventureButton->mMouseVisible = true;
-			mMinigameButton->mMouseVisible = true;
-			mPuzzleButton->mMouseVisible = true;
-			mSurvivalButton->mMouseVisible = true;
-			mZenGardenButton->mMouseVisible = true;
-			mHelpButton->mMouseVisible = true;
+			mOptionsButton->mBtnNoDraw = false;
 			mOptionsButton->mMouseVisible = true;
+			mQuitButton->mBtnNoDraw = false;
 			mQuitButton->mMouseVisible = true;
-			mStoreButton->mMouseVisible = true;
-			mAlmanacButton->mMouseVisible = true;
-			mChangeUserButton->mMouseVisible = true;
-			mZombatarButton->mMouseVisible = true; // @Patoke: new widgets
-			mAchievementsButton->mMouseVisible = true;
+			mMinigameButton->mMouseVisible = false; mMinigameButton->mBtnNoDraw = true;
+			mPuzzleButton->mMouseVisible = false; mPuzzleButton->mBtnNoDraw = true;
+			mSurvivalButton->mMouseVisible = false; mSurvivalButton->mBtnNoDraw = true;
+			mZenGardenButton->mMouseVisible = false; mZenGardenButton->mBtnNoDraw = true;
+			mHelpButton->mMouseVisible = false; mHelpButton->mBtnNoDraw = true;
+			mStoreButton->mMouseVisible = false; mStoreButton->mBtnNoDraw = true;
+			mAlmanacButton->mMouseVisible = false; mAlmanacButton->mBtnNoDraw = true;
+			mChangeUserButton->mMouseVisible = false; mChangeUserButton->mBtnNoDraw = true;
+			mZombatarButton->mMouseVisible = false; mZombatarButton->mBtnNoDraw = true; // @Patoke: new widgets
+			mAchievementsButton->mMouseVisible = false; mAchievementsButton->mBtnNoDraw = true; mAchievementsButton->mVisible = false;
 
 			if (mApp->mPlayerInfo == nullptr)
 			{
@@ -1294,6 +1289,8 @@ bool GameSelector::ShouldDoZenTuturialBeforeAdventure()
 // GOTY @Patoke: 0x44F5C0
 void GameSelector::ButtonDepress(int theId)
 {
+	if (theId == GameSelector_Adventure) { mApp->KillGameSelector(); mApp->PreNewGame(GAMEMODE_ADVENTURE, false); return; }
+	if (theId != GameSelector_Quit && theId != GameSelector_Options) return;
 	if (mSlideCounter > 0)
 		return;
 

@@ -68,7 +68,7 @@ constinit const ReanimationParams gLawnReanimationArray[ReanimationType::NUM_REA
 	{ .mReanimationType = ReanimationType::REANIM_MARIGOLD,                   .mReanimFileName = "reanim/Marigold.reanim",                          .mReanimParamFlags = 0 },
 	{ .mReanimationType = ReanimationType::REANIM_ICESHROOM,                  .mReanimFileName = "reanim/IceShroom.reanim",                         .mReanimParamFlags = 0 },
 	{ .mReanimationType = ReanimationType::REANIM_ZOMBIE_FOOTBALL,            .mReanimFileName = "reanim/Zombie_football.reanim",                   .mReanimParamFlags = 0 },
-	{ .mReanimationType = ReanimationType::REANIM_ZOMBIE_FOOTBALL_GIGA,       .mReanimFileName = "reanim/Zombie_football_giga.reanim",              .mReanimParamFlags = 0 },
+	{ .mReanimationType = ReanimationType::REANIM_ZOMBIE_FOOTBALL_GIGA,       .mReanimFileName = "reanim/Zombie_football.reanim",                   .mReanimParamFlags = 0 },
 	{ .mReanimationType = ReanimationType::REANIM_ZOMBIE_NEWSPAPER,           .mReanimFileName = "reanim/Zombie_paper.reanim",                      .mReanimParamFlags = 0 },
 	{ .mReanimationType = ReanimationType::REANIM_ZOMBIE_ZAMBONI,             .mReanimFileName = "reanim/Zombie_zamboni.reanim",                    .mReanimParamFlags = 0 },
 	{ .mReanimationType = ReanimationType::REANIM_SPLASH,                     .mReanimFileName = "reanim/splash.reanim",                            .mReanimParamFlags = 0 },

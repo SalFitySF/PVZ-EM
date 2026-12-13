@@ -29,6 +29,7 @@
 #include "../System/Music.h"
 #include "../../Resources.h"
 #include "NewOptionsDialog.h"
+#include "../EMReceive.h"
 #include "../../ConstEnums.h"
 #include "../../Sexy.TodLib/TodFoley.h"
 #include "widget/Slider.h"
@@ -37,6 +38,30 @@
 #include "../../Sexy.TodLib/TodStringFile.h"
 
 using namespace Sexy;
+namespace {
+class CompactOptionsButton : public LawnStoneButton {
+public:
+    CompactOptionsButton(int id,ButtonListener* listener):LawnStoneButton(nullptr,id,listener){}
+    void Draw(Graphics* g) override {
+        if(mBtnNoDraw)return;
+        Graphics small(*g);
+        small.SetScale(mWidth/180.f,mHeight/46.f,0,0);
+        bool down=(mIsDown&&mIsOver&&!mDisabled)^mInverted;
+        DrawStoneButton(&small,0,0,180,46,down,mIsOver,mLabel);
+    }
+};
+LawnStoneButton* MakeCompactButton(int id,ButtonListener* listener,std::string_view text){
+    auto* button=new CompactOptionsButton(id,listener);
+    button->SetLabel(text);
+    button->mHasAlpha=button->mHasTransparencies=true;
+    return button;
+}
+class ReceiveCheckbox : public Checkbox {
+public:
+    ReceiveCheckbox(int id,CheckboxListener* listener,bool checked):Checkbox(IMAGE_OPTIONS_CHECKBOX0,IMAGE_OPTIONS_CHECKBOX1,id,listener){SetChecked(checked,false);}
+    void Draw(Graphics* g) override {Graphics small(*g);small.SetScale(34.f/46,34.f/45,0,0);Checkbox::Draw(&small);}
+};
+}
 
 NewOptionsDialog::NewOptionsDialog(LawnApp* theApp, bool theFromGameSelector) : 
 	Dialog(nullptr, nullptr, Dialogs::DIALOG_NEWOPTIONS, true, "Options", "", "", Dialog::BUTTONS_NONE)
@@ -44,9 +69,9 @@ NewOptionsDialog::NewOptionsDialog(LawnApp* theApp, bool theFromGameSelector) :
     mApp = theApp;
     mFromGameSelector = theFromGameSelector;
     SetColor(Dialog::COLOR_BUTTON_TEXT, Color(255, 255, 100));
-    mAlmanacButton = MakeButton(NewOptionsDialog::NewOptionsDialog_Almanac, this, "[VIEW_ALMANAC_BUTTON]");
-    mRestartButton = MakeButton(NewOptionsDialog::NewOptionsDialog_Restart, this, "[RESTART_LEVEL_BUTTON]");
-    mBackToMainButton = MakeButton(NewOptionsDialog::NewOptionsDialog_MainMenu, this, "[MAIN_MENU_BUTTON]");
+    mAlmanacButton = MakeCompactButton(NewOptionsDialog::NewOptionsDialog_Almanac, this, "[VIEW_ALMANAC_BUTTON]");
+    mRestartButton = MakeCompactButton(NewOptionsDialog::NewOptionsDialog_Restart, this, "[RESTART_LEVEL_BUTTON]");
+    mBackToMainButton = MakeCompactButton(NewOptionsDialog::NewOptionsDialog_MainMenu, this, "[MAIN_MENU_BUTTON]");
 
     mBackToGameButton = MakeNewButton(
         Dialog::ID_OK, 
@@ -78,6 +103,8 @@ NewOptionsDialog::NewOptionsDialog(LawnApp* theApp, bool theFromGameSelector) :
 
     mFullscreenCheckbox = MakeNewCheckbox(NewOptionsDialog::NewOptionsDialog_Fullscreen, this, !theApp->mIsWindowed);
     mHardwareAccelerationCheckbox = MakeNewCheckbox(NewOptionsDialog::NewOptionsDialog_HardwareAcceleration, this, theApp->Is3DAccelerated());
+
+    for(int i=0;i<8;++i)mReceive[i]=new ReceiveCheckbox(100+i,this,((i<4?em::repeatReceive:em::splitReceive)&(1u<<(i%4)))!=0);
 
     if (mFromGameSelector)
     {
@@ -115,6 +142,7 @@ NewOptionsDialog::NewOptionsDialog(LawnApp* theApp, bool theFromGameSelector) :
 
 NewOptionsDialog::~NewOptionsDialog()
 {
+    for(auto* box:mReceive)delete box;
     delete mMusicVolumeSlider;
     delete mSfxVolumeSlider;
     delete mFullscreenCheckbox;
@@ -134,6 +162,7 @@ int NewOptionsDialog::GetPreferredHeight(int theWidth)
 void NewOptionsDialog::AddedToManager(Sexy::WidgetManager* theWidgetManager)
 {
     Dialog::AddedToManager(theWidgetManager);
+    for(auto* box:mReceive)AddWidget(box);
     AddWidget(mAlmanacButton);
     AddWidget(mRestartButton);
     AddWidget(mBackToMainButton);
@@ -147,6 +176,7 @@ void NewOptionsDialog::AddedToManager(Sexy::WidgetManager* theWidgetManager)
 void NewOptionsDialog::RemovedFromManager(Sexy::WidgetManager* theWidgetManager)
 {
     Dialog::RemovedFromManager(theWidgetManager);
+    for(auto* box:mReceive)RemoveWidget(box);
     RemoveWidget(mAlmanacButton);
     RemoveWidget(mMusicVolumeSlider);
     RemoveWidget(mSfxVolumeSlider);
@@ -177,10 +207,10 @@ void NewOptionsDialog::Resize(int theX, int theY, int theWidth, int theHeight)
         mFullscreenCheckbox->mY += 20;
     }
 
-    if (mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_ZEN_GARDEN || mApp->mGameMode == GameMode::GAMEMODE_TREE_OF_WISDOM)
-    {
-        mAlmanacButton->mY += 43;
-    }
+    for(int i=0;i<8;++i)mReceive[i]->Resize(135+53*(i%4),278+36*(i/4),34,34);
+    mAlmanacButton->Resize(60,351,100,27);
+    mRestartButton->Resize(165,351,100,27);
+    mBackToMainButton->Resize(270,351,100,27);
 }
 
 void NewOptionsDialog::Draw(Sexy::Graphics* g)
@@ -211,6 +241,11 @@ void NewOptionsDialog::Draw(Sexy::Graphics* g)
     TodDrawString(g, mApp->GetString("OPTIONS_FULL_SCREEN", "Full Screen"), aCheckboxLabelsX, 229 + aFullScreenOffset, FONT_DWARVENTODCRAFT18, aTextColor, DrawStringJustification::DS_ALIGN_RIGHT);
     if (aFontScale != 1.0f)
         g->SetScale(1.0f, 1.0f, 0.0f, 0.0f);
+    const char* dirs[]={"左","右","上","下"};
+    for(int i=0;i<4;++i)TodDrawString(g,dirs[i],152+53*i,275,FONT_DWARVENTODCRAFT12,aTextColor,DS_ALIGN_CENTER);
+    TodDrawString(g,"接收方向",125,275,FONT_DWARVENTODCRAFT12,aTextColor,DS_ALIGN_RIGHT);
+    TodDrawString(g,"Repeater",125,300,FONT_DWARVENTODCRAFT12,aTextColor,DS_ALIGN_RIGHT);
+    TodDrawString(g,"Split",115,336,FONT_DWARVENTODCRAFT12,aTextColor,DS_ALIGN_RIGHT);
 }
 
 void NewOptionsDialog::SliderVal(int theId, double theVal)
@@ -235,6 +270,14 @@ void NewOptionsDialog::SliderVal(int theId, double theVal)
 
 void NewOptionsDialog::CheckboxChecked(int theId, bool checked)
 {
+    if(theId>=100&&theId<108){
+        int i=theId-100;
+        auto& mask=i<4?em::repeatReceive:em::splitReceive;
+        unsigned bit=1u<<(i%4);
+        if(checked)mask|=bit;else mask&=~bit;
+        mApp->RegistryWriteInteger(i<4?"EMRepeatReceive":"EMSplitReceive",int(mask));
+        return;
+    }
     switch (theId)
     {
     case NewOptionsDialog::NewOptionsDialog_Fullscreen:

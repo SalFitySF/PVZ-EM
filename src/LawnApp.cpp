@@ -22,6 +22,7 @@
 //#include <corecrt.h>
 #include <time.h>
 #include "LawnApp.h"
+#include "Lawn/EMReceive.h"
 #include "Lawn/Board.h"
 #include "Lawn/Plant.h"
 #include "Lawn/Zombie.h"
@@ -151,7 +152,7 @@ LawnApp::LawnApp()
 	mAutoStartLoadingThread = false;
 	mDebugKeysEnabled = false;
 	mProdName = "allen98637.pvz-mod";
-	std::string aTitleName = "Plants vs. Zombies - Ordinary Mod";
+	std::string aTitleName = "Plants vs. Zombies - EM Garden";
 	mTitle = aTitleName;
 	mCustomCursorsEnabled = false;
 	mPlayerInfo = nullptr;
@@ -404,6 +405,10 @@ void LawnApp::WriteToRegistry()
 void LawnApp::ReadFromRegistry()
 {
 	SexyApp::ReadFromRegistry();
+    int value=em::fromLeft|em::fromTop|em::fromBottom;
+    if(RegistryReadInteger("EMRepeatReceive",&value))em::repeatReceive=unsigned(value)&15;
+    value=em::fromTop|em::fromBottom;
+    if(RegistryReadInteger("EMSplitReceive",&value))em::splitReceive=unsigned(value)&15;
 }
 
 // GOTY @Patoke: 0x452800
@@ -540,6 +545,11 @@ void LawnApp::NewGame()
 	mBoard->InitLevel();
 	mBoardResult = BoardResult::BOARDRESULT_NONE;
 	mGameScene = GameScenes::SCENE_LEVEL_INTRO;
+    if (IsAdventureMode()) {
+        mBoard->mCutScene->PreloadResources();
+        StartPlaying();
+        return;
+    }
 
 	ShowSeedChooserScreen();
 	mBoard->mCutScene->StartLevelIntro();
@@ -563,6 +573,7 @@ void LawnApp::NewGame(CustomSurvivalOption option)
 // GOTY @Patoke: 0x452B80
 void LawnApp::ShowGameSelector()
 {
+	if (!mPlayerInfo) mPlayerInfo = mProfileMgr->AddProfile("Garden");
 	KillBoard();
 	//UpdateRegisterInfo();
 	if (mGameSelector)
@@ -1546,6 +1557,7 @@ void LawnApp::CheckForGameEnd()
 	if (mBoard == nullptr || !mBoard->mLevelComplete)
 		return;
 
+	if (IsAdventureMode()) { DoBackToMain(); return; }
 	bool aUnlockedNewChallenge = UpdatePlayerProfileForFinishingLevel();
 
 	if (IsAdventureMode())
@@ -1790,7 +1802,7 @@ void LawnApp::LoadingThreadProc()
 		return;
 
 	TodStringListLoad("Properties/LawnStrings.txt");
-	TodStringListLoad("Properties/ExtraLawnStrings.txt");
+	// All text for this variant uses the stock LawnStrings file.
 
 	// Load localized properties AFTER LawnStrings so they can override string values
 	LoadProperties("properties/default.xml", false, false);

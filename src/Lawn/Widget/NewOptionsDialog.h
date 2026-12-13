@@ -61,6 +61,7 @@ public:
 	LawnStoneButton*		mRestartButton;
 	NewLawnButton*			mBackToGameButton;
 	bool					mFromGameSelector;
+    Sexy::Checkbox* mReceive[8]{};
 
 public:
 	NewOptionsDialog(LawnApp* theApp, bool theFromGameSelector);

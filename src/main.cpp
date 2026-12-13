@@ -103,7 +103,12 @@ int main(int argc, char** argv)
 #endif
 
 #ifdef _WIN32
-	BuildUtf8ArgsFromWin32(argc, argv);
+	// Keep OpenGL backbuffers in physical pixels on high-DPI Windows displays.
+    if (auto setDpi = reinterpret_cast<BOOL (WINAPI*)(HANDLE)>(
+            GetProcAddress(GetModuleHandleW(L"user32.dll"), "SetProcessDpiAwarenessContext")))
+        setDpi(reinterpret_cast<HANDLE>(-4)); // DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2
+
+    BuildUtf8ArgsFromWin32(argc, argv);
 #endif
 
 #ifdef __IPHONEOS__

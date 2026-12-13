@@ -19,6 +19,8 @@
  * along with PvZ-Portable. If not, see <https://www.gnu.org/licenses/>.
  */
 
+#include <algorithm>
+#include "EMMode.h"
 #include "Coin.h"
 #include "Plant.h"
 #include "Board.h"
@@ -197,7 +199,11 @@ void Plant::PlantInitialize(int theGridX, int theGridY, SeedType theSeedType, Se
         mBlinkCountdown = 400 + Sexy::Rand(400);
     }
 
-    if (IsNocturnal(mSeedType) && mBoard && !mBoard->StageIsNight())
+    if (IsNocturnal(mSeedType) && mBoard && !mBoard->StageIsNight() &&
+        !(mApp->IsAdventureMode() && (mSeedType==SEED_MAGNETSHROOM || mSeedType==SEED_SCAREDYSHROOM)))
+        SetSleeping(true);
+    if (mApp->IsAdventureMode() && mBoard &&
+        (mSeedType==SEED_PEASHOOTER || mSeedType==SEED_REPEATER || mSeedType==SEED_SPLITPEA))
         SetSleeping(true);
 
     if (mLaunchRate > 0)
@@ -578,6 +584,8 @@ void Plant::SetSleeping(bool theIsAsleep)
             aPosX += 12.0f;
         else if (mSeedType == SeedType::SEED_SCAREDYSHROOM)
             aPosY -= 20.0f;
+        else if (mSeedType == SeedType::SEED_PEASHOOTER || mSeedType == SeedType::SEED_REPEATER || mSeedType == SeedType::SEED_SPLITPEA)
+            aPosY -= 18.0f;
         else if (mSeedType == SeedType::SEED_GLOOMSHROOM)
             aPosY -= 12.0f;
 
@@ -2962,6 +2970,15 @@ void Plant::UpdateReanimColor()
         aColorOverride = Color(255, 255, 255);
     }
 
+    if (mApp->IsAdventureMode())
+    {
+        float aFieldAlpha = em::fieldAlpha(this);
+        if (aFieldAlpha < 0.995f)
+        {
+            aColorOverride.mAlpha = ClampInt(static_cast<int>(aColorOverride.mAlpha * aFieldAlpha), 0, 255);
+        }
+    }
+
     aBodyReanim->mColorOverride = aColorOverride;
 
     if (mHighlighted)
@@ -2972,6 +2989,12 @@ void Plant::UpdateReanimColor()
         {
             aBodyReanim->mExtraAdditiveColor = Color(255, 255, 255, 92);
         }
+    }
+    else if (mApp->IsAdventureMode() && em::fieldFlash(this) > 0)
+    {
+        int aFlash = em::fieldFlash(this);
+        aBodyReanim->mExtraAdditiveColor = Color(255, 255, 255, aFlash);
+        aBodyReanim->mEnableExtraAdditiveDraw = true;
     }
     else if (mBeghouledFlashCountdown > 0)
     {
@@ -3135,6 +3158,14 @@ void Plant::UpdateReanim()
         aScaleX *= -1;
     }
 
+    if(IsOnBoard() && mApp->IsAdventureMode() && mBoard->mMainCounter<=em::plantAt+em::settle){
+        // Grow from the soil line and settle with a short overshoot.
+        float t=std::clamp((float(mBoard->mMainCounter)-em::plantAt)/em::settle,0.f,1.f);
+        float u=t-1.f, s=1.f+2.6f*u*u*u+1.6f*u*u;
+        float sx=.66f+.34f*s, sy=.15f+.85f*s;
+        aOffsetX+=40*(1-sx);aOffsetY+=74*(1-sy);
+        aScaleX*=sx;aScaleY*=sy;
+    }
     aBodyReanim->SetPosition(aOffsetX, aOffsetY);
     aBodyReanim->OverrideScale(aScaleX, aScaleY);
 }
@@ -3153,7 +3184,9 @@ void Plant::Update()
 
     if (doUpdate)
     {
-        UpdateAbilities();
+        // Squished plants still need the native retirement countdown.
+        // UpdateAbilities returns before shooting when mSquished is set.
+        if (mSquished || !IsOnBoard() || !mApp->IsAdventureMode()) UpdateAbilities();
         Animate();
 
         if (mPlantHealth < 0)
@@ -4492,7 +4525,8 @@ void Plant::Draw(Graphics* g)
                 }
                 else
                 {
-                    aBodyReanim->Draw(g);
+                    if (!mApp->IsAdventureMode() || !em::drawGoldMagnet(this, aBodyReanim, g))
+                        aBodyReanim->Draw(g);
                 }
             }
         }
@@ -4560,6 +4594,10 @@ void Plant::Draw(Graphics* g)
 // GOTY @Patoke: 0x469AF0
 void Plant::DrawSeedType(Graphics* g, SeedType theSeedType, SeedType theImitaterType, DrawVariation theDrawVariation, float thePosX, float thePosY)
 {
+    if(em::isFish(theSeedType)){
+        em::fishSprite(g,thePosX+40*g->mScaleX,thePosY+38*g->mScaleY,90*g->mScaleX);
+        return;
+    }
     Graphics aSeedG(*g);
     int aCelRow = 0;
     int aCelCol = 2;
